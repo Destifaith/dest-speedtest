@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  speedtest-api:
+    build: .
+    container_name: speedtest-api
+    ports:
+      - "5000:5000"
+    environment:
+      - DEBUG=False
+      - FLASK_ENV=production
+      - MAX_HISTORY_SIZE=1000
+      - SPEEDTEST_TIMEOUT=45
+    volumes:
+      - ./data:/app/data  # For persistent storage
+      - ./logs:/app/logs  # For logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - speedtest-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.speedtest.rule=Host(`speedtest.localhost`)"
+      - "traefik.http.services.speedtest.loadbalancer.server.port=5000"
+
+  # Optional: Add Redis for caching (uncomment if needed)
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: speedtest-redis
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis-data:/data
+  #   command: redis-server --appendonly yes
+  #   restart: unless-stopped
+  #   networks:
+  #     - speedtest-network
+
+  # Optional: Add PostgreSQL for data persistence (uncomment if needed)
+  # postgres:
+  #   image: postgres:15-alpine
+  #   container_name: speedtest-db
+  #   environment:
+  #     - POSTGRES_USER=speedtest
+  #     - POSTGRES_PASSWORD=speedtest123
+  #     - POSTGRES_DB=speedtest_db
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres-data:/var/lib/postgresql/data
+  #     - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql
+  #   restart: unless-stopped
+  #   networks:
+  #     - speedtest-network
+
+  # Optional: Add Prometheus for metrics (uncomment if needed)
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: prometheus
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./prometheus.yml:/etc/prometheus/prometheus.yml
+  #     - prometheus-data:/prometheus
+  #   command:
+  #     - '--config.file=/etc/prometheus/prometheus.yml'
+  #     - '--storage.tsdb.path=/prometheus'
+  #   restart: unless-stopped
+  #   networks:
+  #     - speedtest-network
+
+  # Optional: Add Grafana for dashboards (uncomment if needed)
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   container_name: grafana
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     - GF_SECURITY_ADMIN_PASSWORD=admin
+  #   volumes:
+  #     - grafana-data:/var/lib/grafana
+  #     - ./grafana/provisioning:/etc/grafana/provisioning
+  #   restart: unless-stopped
+  #   networks:
+  #     - speedtest-network
+
+  # Optional: Add Traefik as reverse proxy (uncomment if needed)
+  # traefik:
+  #   image: traefik:v3.0
+  #   container_name: traefik
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #     - "8080:8080"  # Dashboard
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro
+  #     - ./traefik.yml:/etc/traefik/traefik.yml
+  #     - ./letsencrypt:/letsencrypt
+  #   restart: unless-stopped
+  #   networks:
+  #     - speedtest-network
+
+networks:
+  speedtest-network:
+    driver: bridge
+
+# Volumes for data persistence (uncomment as needed)
+# volumes:
+#   redis-data:
+#   postgres-data:
+#   prometheus-data:
+#   grafana-data:
